@@ -1,0 +1,59 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cozinha da Torra</title><link rel="icon" href="/static/img/menu-espresso.webp"><link rel="stylesheet" href="/static/base.css">
+<link rel="stylesheet" href="/static/palco.css"></head><body><main id="tela"></main><div id="aviso" role="status"><span></span><button hidden>Desfazer</button></div><dialog id="tds" aria-label="Todas as mesas"></dialog>
+<script src="/static/base.js"></script><script src="/static/palco.js"></script><script>
+let D, atual = null, foco = null, dif = 0, vistos = null, novas = new Set(), pintado = '', mandando = false, antes = '', rolar = false;
+const seg = p => Math.max(0, Math.floor(Date.now() / 1000 + dif - p.criado)), item = k => D.cardapio.find(i => i.k === k), agora = () => D.pedidos.find(p => p.id === atual);
+/* contagem até a hora de enviar, que vem calculada do servidor: ce no prazo, me perto dela, at atrasada, ur marcada como urgente */
+const dois = n => String(n).padStart(2, '0'), dur = s => s >= 3600 ? `${Math.floor(s / 3600)}h${dois(Math.floor(s % 3600 / 60))}` : `${Math.floor(s / 60)}:${dois(s % 60)}`;
+const hora = t => new Date((t - dif) * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), falta = p => Math.round(p.envio - dif - Date.now() / 1000), parte = p => seg(p) / Math.max(1, p.envio - p.criado);
+const estado = p => p.urgente ? 'ur' : falta(p) < 0 ? 'at' : parte(p) >= .7 ? 'me' : 'ce', frase = p => `${p.urgente ? 'Urgente,' : falta(p) < 0 ? 'Atrasada,' : 'Enviar às'} ${hora(p.envio)}`;
+function cartao(p) {
+  const irmaos = D.pedidos.filter(x => x.mesa === p.mesa).sort((a, b) => a.id - b.id), n = irmaos.indexOf(p) + 1;
+  return `<button class="mz ${novas.has(p.id) ? 'nova' : ''}" data-p="${p.id}" ${p.id === atual ? 'aria-current="true"' : ''}><span class="nu"><small>${irmaos.length > 1 ? `Mesa (${n}º)` : 'Mesa'}</small><b>${p.mesa}</b></span><span class="tm"><b class="rl"></b><span class="si"></span><span class="mi">${p.itens.slice(0, 3).map(x => foto(x.k).replace('<img', `<img class="${x.feito ? 'ok' : ''}"`)).join('')}${p.itens.length > 3 ? `<small>+${p.itens.length - 3}</small>` : ''}</span></span><span class="ba"><i></i></span></button>`;
+}
+/* a cada segundo muda só o texto e a barra; o resto da tela fica parado */
+function tique() {
+  if (!D) return;
+  $$('.mz').forEach(b => { const p = D.pedidos.find(x => x.id === +b.dataset.p); if (!p) return; const s = falta(p); b.dataset.e = estado(p); $('.rl', b).textContent = (s < 0 ? '+\u2009' : '') + dur(Math.abs(s)); $('.si', b).textContent = frase(p); $('.ba i', b).style.width = Math.min(100, parte(p) * 100) + '%'; });
+  $$('.qd').forEach(q => { const ja = +q.dataset.c <= Date.now() / 1000 + dif; q.classList.toggle('ja', ja); $('b', q).textContent = ja ? 'agora' : hora(+q.dataset.c); });
+}
+function todas() { const d = $('#tds'); d.innerHTML = `<div class="cb"><h2>${D.pedidos.length} pedidos na fila</h2><button class="bt cl" data-fe>Fechar</button></div><div class="gd">${D.pedidos.map(cartao).join('')}</div>`; if (!d.open) d.showModal(); tique(); }
+$('#tds').onclick = e => { const b = e.target.closest('button'); if (e.target.id === 'tds' || b?.dataset.fe !== undefined) return $('#tds').close(); if (b?.dataset.p) { atual = +b.dataset.p; foco = null; $('#tds').close(); pintar(); } };
+function pintar() {
+  if (!D) return; const ps = D.pedidos, p = agora() || ps[0]; if (p?.id !== atual) foco = null; atual = p?.id ?? null;
+  if (p && !p.itens.some(i => i.k === foco)) foco = (p.itens.find(i => !i.feito) || p.itens[0]).k;
+  const chave = JSON.stringify([ps.map(x => [x.id, x.urgente, x.envio, x.itens]), atual, foco, innerWidth, innerHeight]); if (chave === pintado) return; pintado = chave;
+  if (!p) { antes = ''; $('#tds').close(); $('#tela').innerHTML = `<div class="livre">${foto('cappuccino')}<h1>Cozinha em dia</h1><p>O próximo pedido aparece aqui sozinho.</p></div>`; return; }
+  const i = p.itens.find(x => x.k === foco), fim = p.itens.every(x => x.feito), cena = atual + ' ' + foco, a = document.activeElement?.dataset, f = a?.k ? `[data-k="${a.k}"]` : a?.p ? `[data-p="${a.p}"]` : a?.go !== undefined ? '.go' : a?.ug !== undefined ? '.ug' : null, rof = $('.fl')?.scrollLeft || 0, mudou = !antes.startsWith(atual + ' '), rol = $('aside')?.scrollTop || 0, rox = $('aside')?.scrollLeft || 0;
+  $('#tela').innerHTML = `<div class="u ${cena !== antes ? 'ent' : ''}"><nav class="fx" aria-label="Mesas na fila"><div class="fl">${ps.map(cartao).join('')}</div><button class="td" data-td hidden><b>${ps.length}</b>ver todas</button></nav>
+  <div class="pa"><span class="qn">${i.qtd}<small>${i.qtd > 1 ? 'unidades' : 'unidade'}</small></span><div class="inf"><div class="no"><h2>${item(foco).nome}</h2><p class="preco">${R(i.preco)} <small>cada</small></p></div><div class="in"><h3>Ingredientes</h3><p>${item(foco).leva}</p></div><div class="co"><h3>Como fazer em ${i.tempo / 60} min</h3><p>${item(foco).faz}</p></div></div></div>
+  <aside>${p.itens.map(x => `<button data-k="${x.k}" class="${x.feito ? 'ok' : ''}" ${x.k === foco ? 'aria-current="true"' : ''} aria-label="${x.qtd} ${item(x.k).nome}${x.feito ? ', feito' : ''}"><b>${x.qtd}</b>${foto(x.k)}${x.feito ? '' : `<span class="qd" data-c="${x.comecar}"><span>Começar </span><b></b></span>`}</button>`).join('')}</aside>
+  <footer><button class="ug ${p.urgente ? 'on' : ''}" data-ug aria-pressed="${!!p.urgente}">${p.urgente ? 'Tirar urgência' : 'Urgente'}</button><button class="go ${fim ? 'fim' : ''}" data-go>${fim ? `Mesa ${p.mesa} pronta` : i.feito ? 'Desmarcar' : 'Feito'}</button></footer></div>`;
+  const fl = $('.fl'); $('.td').hidden = fl.scrollWidth <= fl.clientWidth + 1; fl.scrollLeft = rof; if (mudou || rolar) mostraAberto(fl); rolar = false; if ($('#tds').open) todas(); tique();
+  const inf = $('.inf'), topo = inf.offsetTop + inf.offsetHeight + 12; inf.insertAdjacentHTML('afterend', `<div class="pn" style="top:${topo}px"></div>`); const pn = $('.pn'); if (pn.clientHeight < 100) pn.remove(); else pn.innerHTML = pecas(foco, i.qtd, Math.max(60, pn.clientHeight * .9 - 14), pn.clientWidth * .92);
+  antes = cena; novas.clear(); $('aside').scrollTop = rol; $('aside').scrollLeft = rox; mostraAberto($('aside')); if (f) $(f)?.focus({ preventScroll: true });
+}
+async function carregar() {
+  try { const d = await api('cozinha'); dif = d.agora - Date.now() / 1000; if (vistos) d.pedidos.forEach(p => vistos.has(p.id) || novas.add(p.id)); vistos = new Set(d.pedidos.map(p => p.id)); D = d; if (!mandando) pintar(); }
+  catch (e) { avisar(e.message); }
+}
+$('#tela').onclick = async e => {
+  const b = e.target.closest('button'); if (!b || mandando) return;
+  if (b.dataset.p) { atual = +b.dataset.p; foco = null; return pintar(); }
+  if (b.dataset.td !== undefined) return todas();
+  if (b.dataset.ug !== undefined) { mandando = true; const p = agora(), sim = !p.urgente; try { await api(`cozinha/${p.id}/urgente?sim=${sim}`, 'POST'); await carregar(); rolar = true; } catch (x) { avisar(x.message); } mandando = false; pintado = ''; return pintar(); }
+  if (b.dataset.k) { foco = b.dataset.k; return pintar(); }
+  const p = agora(), i = p.itens.find(x => x.k === foco); mandando = true;
+  try {
+    if (p.itens.every(x => x.feito)) {
+      await api(`cozinha/${p.id}/pronto`, 'POST'); $('.u').classList.add('sai'); if (!calmo) await new Promise(r => setTimeout(r, 420)); atual = null; await carregar();
+      avisar(`Mesa ${p.mesa} avisada.`, async () => { await api(`cozinha/${p.id}/pronto?sim=false`, 'POST'); atual = p.id; foco = null; await carregar(); });
+    } else {
+      await api(`cozinha/${p.id}/item/${foco}?feito=${!i.feito}`, 'POST'); const era = i.feito; await carregar();
+      const n = agora(); if (n && !era) foco = n.itens.find(x => !x.feito)?.k || foco;
+    }
+  } catch (x) { avisar(x.message); }
+  mandando = false; pintar();
+};
+onresize = pintar; document.fonts.addEventListener('loadingdone', () => { pintado = ''; pintar(); }); /* a letra muda a altura do texto */ setInterval(tique, 1000); aoVivo(carregar);
+</script></body></html>

@@ -1,0 +1,8 @@
+.venv/
+dados/
+__pycache__/
+.pytest_cache/
+prototipos/
+fotos/
+3d/png/
+servir.py
