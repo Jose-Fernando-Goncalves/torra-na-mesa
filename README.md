@@ -4,6 +4,8 @@ O cliente lê o QR code da mesa, pede pelo celular, e o pedido cai na tela da co
 
 FastAPI, SQLite, WebSocket e HTML/CSS/JS sem framework.
 
+**Demonstração:** https://torra-na-mesa.vercel.app
+
 ## Abrir
 
 Dois cliques em `iniciar.bat`. Ele prepara o ambiente na primeira vez e abre http://127.0.0.1:8030.
@@ -36,3 +38,7 @@ python -m pytest
 ## Hora de enviar
 
 Cada item tem um tempo de preparo em `PREPARO` (`app/dados.py`): minutos da primeira unidade, minutos a mais por unidade e se vai ao forno. O forno assa tudo junto; o resto sai um por vez, depois do que já está na fila. A hora de enviar soma isso e mais `FOLGA_MIN`. Os tempos são de exemplo: troque pelos da casa. Mesa marcada como urgente passa na frente e ganha uma hora de envio mais cedo. O cliente vê essa hora no cardápio, arredondada para cima de 5 em 5 minutos.
+
+## Demonstração na Vercel
+
+A Vercel não guarda o arquivo do SQLite, então a demonstração roda sem servidor: as mesmas telas, com as regras refeitas no navegador (`demo/demo.js`) e os pedidos guardados só nele. `tests/test_demo.py` compara as respostas dela com as do servidor. Ao mudar o cardápio ou os tempos, rode `python -m demo.gerar`.

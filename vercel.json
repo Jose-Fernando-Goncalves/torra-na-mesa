@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "sh demo/montar.sh",
+  "outputDirectory": "site",
+  "rewrites": [
+    { "source": "/cozinha", "destination": "/static/cozinha.html" },
+    { "source": "/m/:mesa", "destination": "/static/cliente.html" }
+  ]
+}
